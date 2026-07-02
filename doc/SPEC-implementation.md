@@ -493,6 +493,8 @@ All endpoints are under `/api` and return JSON.
 - `PATCH /companies/:companyId`
 - `PATCH /companies/:companyId/branding`
 - `POST /companies/:companyId/archive`
+- `POST /companies/:companyId/pause`
+- `POST /companies/:companyId/resume`
 
 ## 10.2 Goals
 

@@ -73,6 +73,27 @@ POST /api/companies/{companyId}/archive
 
 Archives a company. Archived companies are hidden from default listings.
 
+## Pause Company
+
+```
+POST /api/companies/{companyId}/pause
+```
+
+Pauses a company by setting its `status` to `paused`. While a company is paused,
+the budget guard treats it as a hard stop before every agent run, so its agents
+stop starting new work. Board access is required. The change is reversible via
+resume. Archived companies cannot be paused.
+
+## Resume Company
+
+```
+POST /api/companies/{companyId}/resume
+```
+
+Reactivates a paused company by setting its `status` back to `active` and
+clearing the pause bookkeeping, allowing its agents to resume normal heartbeats.
+Board access is required. Archived companies cannot be resumed.
+
 ## Company Fields
 
 | Field | Type | Description |

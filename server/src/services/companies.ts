@@ -262,6 +262,63 @@ export function companyService(db: Db) {
         return enrichCompany(hydrated);
       }),
 
+    // Pause a company so its agents stop starting new work. The budget guard
+    // treats status === "paused" as a hard stop before every run. Reversible
+    // via resume(). Archived companies cannot be paused.
+    pause: (id: string, reason: "manual" | "budget" | "system" = "manual") =>
+      db.transaction(async (tx) => {
+        const existing = await tx
+          .select({ status: companies.status })
+          .from(companies)
+          .where(eq(companies.id, id))
+          .then((rows) => rows[0] ?? null);
+        if (!existing) return null;
+        if (existing.status === "archived") {
+          throw unprocessable("Cannot pause an archived company");
+        }
+        const updated = await tx
+          .update(companies)
+          .set({ status: "paused", pauseReason: reason, pausedAt: new Date(), updatedAt: new Date() })
+          .where(eq(companies.id, id))
+          .returning()
+          .then((rows) => rows[0] ?? null);
+        if (!updated) return null;
+        const row = await getCompanyQuery(tx)
+          .where(eq(companies.id, id))
+          .then((rows) => rows[0] ?? null);
+        if (!row) return null;
+        const [hydrated] = await hydrateCompanySpend([row], tx);
+        return enrichCompany(hydrated);
+      }),
+
+    // Reactivate a paused company. Clears the pause bookkeeping so agents can
+    // resume normal heartbeats. Archived companies cannot be resumed.
+    resume: (id: string) =>
+      db.transaction(async (tx) => {
+        const existing = await tx
+          .select({ status: companies.status })
+          .from(companies)
+          .where(eq(companies.id, id))
+          .then((rows) => rows[0] ?? null);
+        if (!existing) return null;
+        if (existing.status === "archived") {
+          throw unprocessable("Cannot resume an archived company");
+        }
+        const updated = await tx
+          .update(companies)
+          .set({ status: "active", pauseReason: null, pausedAt: null, updatedAt: new Date() })
+          .where(eq(companies.id, id))
+          .returning()
+          .then((rows) => rows[0] ?? null);
+        if (!updated) return null;
+        const row = await getCompanyQuery(tx)
+          .where(eq(companies.id, id))
+          .then((rows) => rows[0] ?? null);
+        if (!row) return null;
+        const [hydrated] = await hydrateCompanySpend([row], tx);
+        return enrichCompany(hydrated);
+      }),
+
     remove: (id: string) =>
       db.transaction(async (tx) => {
         // Delete from child tables in dependency order
